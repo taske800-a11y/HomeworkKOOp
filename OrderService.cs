@@ -1,56 +1,36 @@
-﻿using System;
+using System.Diagnostics.CodeAnalysis;
+using OrderId = System.Int32;
 using Marketplace.Domain;
 
 namespace Marketplace.Services;
 
 public class OrderService
 {
-    public PricingResult Calculate(UserProfile profile, Cart cart)
+    public string BuildGreeting(CustomerProfile? customer)
     {
-        ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(cart);
-
-        double subtotal = cart.Subtotal;
-        double total = Math.Round(subtotal * profile.PersonalDiscount, 2);
-        double bonusPart = Math.Round(total * profile.MaxBonusShare, 2);
-        double moneyPart = Math.Round(total - bonusPart, 2);
-
-        return new PricingResult(subtotal, total, bonusPart, moneyPart);
+        return customer?.FullName ?? "гость";
     }
 
-    public bool Pay(UserProfile profile, Cart cart)
+    public int GetDiscount(CustomerProfile? customer)
     {
-        ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(cart);
+        return customer is PremiumCustomer premium ? premium.DiscountPercent : 0;
+    }
 
-        if (cart.IsEmpty)
-        {
-            Console.WriteLine("Корзина пуста.");
-            return false;
-        }
+    public string GetEmail(CustomerProfile? customer)
+    {
+        return customer?.Email ?? ContactRules.UnknownEmail;
+    }
 
-        PricingResult price = Calculate(profile, cart);
-        BalanceState balance = BalanceState.From(profile);
+    public int GetTotal(IEnumerable<CartItem>? items)
+    {
+        EnsureItems(items);
+        return new CheckoutService().GetTotal(items);
+    }
 
-        if (balance.Money < price.MoneyPart)
-        {
-            Console.WriteLine($"Недостаточно денег: нужно {price.MoneyPart:F2} УЕ, доступно {balance.Money:F2} УЕ.");
-            return false;
-        }
+    public string FormatOrderNumber(OrderId id) => $"Заказ №{id}";
 
-        if (balance.Bonuses < price.BonusPart)
-        {
-            Console.WriteLine($"Недостаточно бонусов: нужно {price.BonusPart:F2}, доступно {balance.Bonuses:F2}.");
-            return false;
-        }
-
-        BalanceState after = balance.Charge(price);
-        profile.Balance = after.Money;
-        profile.BonusBalance = after.Bonuses;
-        profile.PurchasedItems.AddRange(cart.Items);
-        cart.Clear();
-
-        Console.WriteLine($"Оплачено: {price.MoneyPart:F2} УЕ + {price.BonusPart:F2} бонусов.");
-        return true;
+    private static void EnsureItems([NotNull] IEnumerable<CartItem>? items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
     }
 }
