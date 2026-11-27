@@ -13,5 +13,7 @@
     <Compile Remove="Индивидуальные/**/*.cs" />
     <Compile Remove="Индивидуальные/**/obj/**/*.cs" />
     <Compile Remove="Индивидуальные/**/bin/**/*.cs" />
+    <Compile Include="Индивидуальные\Program.cs" />
+    <Compile Include="Индивидуальные\StudentContacts.cs" />
   </ItemGroup>
 </Project>
