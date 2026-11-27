@@ -13,146 +13,64 @@ internal class Program
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ru-RU");
 
-        PrintSection("1. СОЗДАНИЕ ТОВАРОВ");
+        PrintSection("1. ПРОФИЛЬ ПОКУПАТЕЛЯ С NULLABLE-ПОЛЯМИ");
 
-        Product keyboard = new()
+        CustomerProfile anna = new() { FullName = "Анна", Email = null };
+        Console.WriteLine($"GetEmail() при Email == null: \"{anna.GetEmail()}\"");
+        Console.WriteLine($"GetDisplayName() без отчества: \"{anna.GetDisplayName()}\"");
+
+        CustomerProfile petr = new()
         {
-            Id = 1,
-            Title = "Механическая клавиатура",
-            Article = "KEY-001",
-            Price = 4990
+            FullName = "Пётр",
+            MiddleName = "Сергеевич",
+            Email = "  PETR@EXAMPLE.COM  "
         };
+        Console.WriteLine($"GetDisplayName() с отчеством: \"{petr.GetDisplayName()}\"");
+        Console.WriteLine($"TryNormalizeEmail(): \"{petr.TryNormalizeEmail()}\"");
+        Console.WriteLine($"LooksLikeEmail(null): {ContactRules.LooksLikeEmail(null)}");
+        Console.WriteLine($"LooksLikeEmail(\"a@b\"): {ContactRules.LooksLikeEmail("a@b")}");
 
-        Product mouse = new()
+        anna.EnsureEmail();
+        Console.WriteLine($"После EnsureEmail() GetEmail(): \"{anna.GetEmail()}\"");
+
+        PrintSection("2. PREMIUM-ПОКУПАТЕЛЬ");
+
+        PremiumCustomer vip = new(10) { FullName = "Анна" };
+        Console.WriteLine($"GetPremiumInfo(): \"{vip.GetPremiumInfo()}\"");
+        Console.WriteLine($"DiscountPercent: {vip.DiscountPercent}");
+
+        PrintSection("3. СЕРВИС ЗАКАЗОВ");
+
+        OrderService orderService = new();
+
+        Console.WriteLine($"BuildGreeting(null): \"{orderService.BuildGreeting(null)}\"");
+        Console.WriteLine($"BuildGreeting(anna): \"{orderService.BuildGreeting(anna)}\"");
+        Console.WriteLine($"GetDiscount(vip): {orderService.GetDiscount(vip)}");
+        Console.WriteLine($"GetDiscount(anna): {orderService.GetDiscount(anna)}");
+        Console.WriteLine($"GetDiscount(null): {orderService.GetDiscount(null)}");
+        Console.WriteLine($"GetEmail(null): \"{orderService.GetEmail(null)}\"");
+
+        List<CartItem> items = new()
         {
-            Id = 2,
-            Title = "Игровая мышь",
-            Article = "MOU-002",
-            Price = 1490
+            new CartItem(productId: 1, quantity: 2, pricePerUnit: 100),
+            new CartItem(productId: 2, quantity: 1, pricePerUnit: 50)
         };
+        Console.WriteLine($"GetTotal(items): {orderService.GetTotal(items)}");
+        Console.WriteLine($"FormatOrderNumber(1001): \"{orderService.FormatOrderNumber(1001)}\"");
 
-        Product cable = new()
-        {
-            Id = 3,
-            Title = "USB-кабель",
-            Article = "CAB-003",
-            Price = 19
-        };
-
-        List<Product> products = new() { keyboard, mouse, cable };
-
-        foreach (Product product in products)
-        {
-            Console.WriteLine(product.GetInfo());
-            Console.WriteLine($"Бюджетный товар: {(product.IsBudget ? "да" : "нет")}");
-        }
-
-        PrintSection("2. СОЗДАНИЕ ПОКУПАТЕЛЕЙ");
-
-        CustomerProfile firstCustomer = new()
-        {
-            FullName = "Иван Петров",
-            Phone = "+7 (900) 123-45-67",
-            Email = "ivan@example.com",
-            Rating = 5
-        };
-
-        CustomerProfile secondCustomer = new()
-        {
-            FullName = "Мария Смирнова",
-            Phone = "+7 (901) 765-43-21",
-            Email = "maria@example.com",
-            Rating = 3
-        };
-
-        Console.WriteLine(firstCustomer.GetInfo());
-        Console.WriteLine(firstCustomer.GetInfo(includeRating: true));
-        Console.WriteLine(firstCustomer.GetContactInfo(includePhone: true));
-        Console.WriteLine($"Проверенный покупатель: {(firstCustomer.IsTrusted ? "да" : "нет")}");
-        Console.WriteLine(secondCustomer.GetInfo(includeRating: true));
-
-        PrintSection("3. ПЕРЕГРУЗКИ GETINFO");
-
-        Console.WriteLine("Товар без цены:");
-        Console.WriteLine(keyboard.GetInfo(includeIntProperty: false));
-        Console.WriteLine("Товар с ценой:");
-        Console.WriteLine(keyboard.GetInfo());
-
-        PrintSection("4. РАБОТА СО СКИДКОЙ");
-
-        Discount discount = new()
-        {
-            Name = "Сезонная скидка",
-            Percent = 15m,
-            MinSum = 1000,
-            ValidUntil = DateTime.Now.AddDays(7)
-        };
-
-        int orderTotal = keyboard.Price + mouse.Price;
-        Console.WriteLine($"Скидка активна: {(discount.IsActive ? "да" : "нет")}");
-        Console.WriteLine($"Исходная сумма заказа: {orderTotal:N0} у.е.");
-        Console.WriteLine($"Сумма со стандартной скидкой: {discount.Calculate(orderTotal):N0} у.е.");
-        Console.WriteLine($"Сумма со скидкой 20%: {discount.Calculate(orderTotal, 20m):N0} у.е.");
-
-        PrintSection("5. ФОРМИРОВАНИЕ КОРЗИНЫ И ОТЧЁТЫ");
-
-        List<CartItem> cartItems = new()
-        {
-            new CartItem(productId: keyboard.Id, quantity: 1, pricePerUnit: keyboard.Price),
-            new CartItem(productId: mouse.Id, quantity: 2, pricePerUnit: mouse.Price),
-            new CartItem(productId: cable.Id, quantity: 3, pricePerUnit: cable.Price)
-        };
-
-        CheckoutService checkoutService = new();
-
-        Console.WriteLine($"Общая стоимость корзины: {checkoutService.GetTotal(cartItems):N0} у.е.");
-        Console.WriteLine();
-        Console.WriteLine("Краткий отчёт:");
-        Console.WriteLine(checkoutService.GetReport(cartItems));
-        Console.WriteLine();
-        Console.WriteLine("Подробный отчёт:");
-        Console.WriteLine(checkoutService.GetReport(cartItems, includeLines: true));
-
-        IReadOnlyList<CartItem> cheaperItems = checkoutService.FindCheaperThan(cartItems, 100);
-        Console.WriteLine();
-        Console.WriteLine($"Позиции дешевле 100 у.е. по цене за единицу: {cheaperItems.Count}");
-
-        PrintSection("6. ПРОВЕРКА ВАЛИДАЦИИ");
+        PrintSection("4. ПРОВЕРКА ИСКЛЮЧИТЕЛЬНЫХ СИТУАЦИЙ");
 
         RunValidationCheck(
-            "Попытка установить отрицательную цену",
-            () => keyboard.Price = -10);
+            "Rating = 7 выбрасывает исключение",
+            () => anna.Rating = 7);
 
         RunValidationCheck(
-            "Попытка установить пустой артикул",
-            () => keyboard.Article = " ");
+            "PremiumCustomer(60) выбрасывает исключение",
+            () => new PremiumCustomer(60) { FullName = "Тест" });
 
         RunValidationCheck(
-            "Попытка установить рейтинг вне диапазона 0..5",
-            () => firstCustomer.Rating = 6);
-
-        RunValidationCheck(
-            "Попытка установить недопустимый статус",
-            () => keyboard.ChangeStatus("Продано"));
-
-        PrintSection("7. ЗАЩИТА СВОЙСТВ");
-
-        Console.WriteLine($"Title до попытки изменения: {keyboard.Title}");
-        Console.WriteLine($"Status до изменения: {keyboard.Status}");
-
-        keyboard.ChangeStatus("Под заказ");
-        Console.WriteLine($"Status после ChangeStatus: {keyboard.Status}");
-
-        // Иллюстрация попытки вызвать сеттер для неизменяемого свойства.
-        // keyboard.Title = "Новое название";
-        // Редактор сообщает об ошибке компиляции: свойство Title доступно только для чтения (init).
-
-        // Иллюстрация попытки вызвать сеттер для закрытого свойства.
-        // keyboard.Status = "Продан";
-        // Редактор сообщает об ошибке компиляции: set свойства Status недоступен вне Product.
-
-        Console.WriteLine("Title задаётся только при создании объекта.");
-        Console.WriteLine("Status изменяется только через ChangeStatus().");
+            "OrderService.GetTotal(null) выбрасывает исключение",
+            () => orderService.GetTotal(null));
 
         PrintSection("ДЕМОНСТРАЦИЯ ЗАВЕРШЕНА");
     }
